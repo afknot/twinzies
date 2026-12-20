@@ -6,7 +6,7 @@ Usage: python build_dashboard.py --library twinzies-library --out dashboard.html
 Reads: twins/*.md, data/{evidence,studies,insights,solutions}.json, changelog.md.
 Missing data files are treated as empty. Standard library only.
 """
-import argparse, json, re, sys
+import argparse, base64, json, re, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -59,6 +59,20 @@ def load_json(p):
         return []
 
 
+def font_faces():
+    """The Precision Graphite faces, Latin subsets embedded so the page needs no network (OFL, see assets/fonts)."""
+    out = []
+    for family, file, weights in [("Space Grotesk", "SpaceGrotesk.woff2", "300 700"),
+                                  ("Inter", "Inter.woff2", "100 900"),
+                                  ("JetBrains Mono", "JetBrainsMono.woff2", "100 800")]:
+        f = HERE.parent / "assets" / "fonts" / file
+        if f.exists():
+            b64 = base64.b64encode(f.read_bytes()).decode()
+            out.append(f'@font-face{{font-family:"{family}";src:url(data:font/woff2;base64,{b64}) format("woff2");'
+                       f'font-weight:{weights};font-display:swap}}')
+    return "\n".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--library", required=True)
@@ -96,7 +110,7 @@ def main():
         "playbook": load_json(HERE.parent / "assets/playbook.json"),
     }
     tpl = (HERE / "dashboard_template.html").read_text(encoding="utf-8")
-    html = tpl.replace("__TITLE__", a.title).replace("__DATA__", json.dumps(data).replace("</", "<\\/"))
+    html = tpl.replace("__FONTS__", font_faces()).replace("__TITLE__", a.title).replace("__DATA__", json.dumps(data).replace("</", "<\\/"))
     Path(a.out).write_text(html, encoding="utf-8")
     print(f"Wrote {a.out}: {len(twins)} twins, {len(data['studies'])} studies, {len(data['insights'])} insights, {len(data['solutions'])} solutions")
 
